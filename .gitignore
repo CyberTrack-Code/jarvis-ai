@@ -1,0 +1,10 @@
+.runtime/
+node_modules/
+.next/
+.venv/
+.tmp_*
+*.tsbuildinfo
+next-env.d.ts
+.env*
+playwright-report/
+test-results/
