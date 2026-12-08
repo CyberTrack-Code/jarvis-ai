@@ -1,6 +1,6 @@
 {
   "name": "jarvis-ai",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,15 +11,21 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/serve.mjs",
     "lint": "eslint .",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/unit.test.mjs && playwright test",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/unit.test.mjs tests/flagship.test.mjs && playwright test",
+    "build:native": "dotnet build launcher/JarvisLauncher.csproj -c Release --nologo -p:RestoreLockedMode=true",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/nunito": "5.3.1",
+    "csv-parse": "7.0.3",
+    "ical.js": "2.2.1",
     "lucide-react": "1.88.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

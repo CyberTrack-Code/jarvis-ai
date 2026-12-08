@@ -32,6 +32,7 @@ export async function POST(request: Request) {
   try {
     const parsed = mutation.safeParse(await readJson(request));
     if (!parsed.success) return json({error:"Check the values you entered and try again."},400);
+    if (parsed.data.type==="chat") return json({error:"Chat replies use the streaming chat endpoint."},400);
     await store().mutate(parsed.data);
     return json(store().state());
   } catch (error) {

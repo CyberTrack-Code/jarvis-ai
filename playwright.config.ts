@@ -9,7 +9,8 @@ const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const executablePath = process.env.JARVIS_TEST_BROWSER ?? [chrome,edge].find(path => existsSync(path));
 const runtime = resolve(".runtime");
 mkdirSync(runtime,{recursive:true});
-const testData = mkdtempSync(resolve(runtime,"browser-"));
+const testData = process.env.JARVIS_TEST_WORKDIR ??= mkdtempSync(resolve(runtime,"browser-"));
+process.env.JARVIS_TEST_DB_PATH=resolve(testData,"test.db");
 const env = {
   JARVIS_PORT:String(port), JARVIS_DB_PATH:resolve(testData,"test.db"),
   JARVIS_HUD_TOKEN_FILE:resolve(testData,"hud-token"), JARVIS_HUD_TOKEN:"test-only-hud-token-fixture-00000001",

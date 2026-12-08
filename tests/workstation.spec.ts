@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync,writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { expect,test,type Page } from "@playwright/test";
 import { hudSchema } from "../lib/validation";
@@ -10,6 +10,8 @@ const screens = ["","chat","smart-home","today","money","fitness","projects","go
 async function checkLayout(page:Page) {
   return page.evaluate(() => {
     const inner = document.getElementById("work-area");
+    const rail = document.querySelector(".rail")?.getBoundingClientRect();
+    const bubble = document.querySelector(".user-bubble");
     const horizontal = document.documentElement.scrollWidth>window.innerWidth || (inner && inner.scrollWidth>inner.clientWidth);
     const selector = "button:not([hidden]),a[href]:not(.skip-link),input:not([type=hidden]),select,textarea,summary";
     const controls = Array.from(document.querySelectorAll<HTMLElement>(selector)).map(element => ({
@@ -17,6 +19,7 @@ async function checkLayout(page:Page) {
       label:(element.getAttribute("aria-label") || element.textContent || element.tagName).trim(),
     })).filter(({rect}) => rect.width>2 && rect.height>2);
     const gaps:string[] = [];
+    let minimum=Infinity;
     controls.forEach((first,index) => {
       for (const second of controls.slice(index+1)) {
         const crossPane = Boolean(first.pane)!==Boolean(second.pane);
@@ -27,27 +30,38 @@ async function checkLayout(page:Page) {
         if (firstTop>=firstBottom || secondTop>=secondBottom) continue;
         const x = Math.max(first.rect.left-second.rect.right,second.rect.left-first.rect.right);
         const y = Math.max(firstTop-secondBottom,secondTop-firstBottom);
+        minimum=Math.min(minimum,Math.max(x,y));
         if (Math.max(x,y)<8) gaps.push(`${first.label} / ${second.label}: ${Math.max(x,y).toFixed(2)}px`);
       }
     });
-    return {horizontal,gaps,controls:controls.length};
+    return {horizontal,gaps,controls:controls.length,minimum:Number.isFinite(minimum)?minimum:null,
+      rail:rail ? rail.width/window.innerWidth*100 : 0,chatInk:bubble ? getComputedStyle(bubble).color : null};
   });
 }
 
 for (const [width,height] of [[1440,900],[320,800]]) {
   test(`all twelve screens at ${width}×${height} keep 8 px gaps and fit the viewport`,async ({page}) => {
     await page.setViewportSize({width,height});
+    const measurements=[];
     for (const screen of screens) {
       await page.goto(`/${screen}`);
       await expect(page.getByRole("heading",{level:1})).toBeVisible();
       const result = await checkLayout(page);
+      measurements.push({screen:screen || "home",...result});
       expect(result.controls,screen).toBeGreaterThan(0);
       expect(result.horizontal,screen).toBeFalsy();
       expect(result.gaps,screen).toEqual([]);
+      if (screen==="chat") expect(result.chatInk).toBe("rgb(8, 37, 58)");
       if (process.env.JARVIS_CAPTURE === "1") {
         mkdirSync(".runtime/screenshots",{recursive:true});
         await page.screenshot({path:`.runtime/screenshots/${screen || "home"}-${width}.png`,fullPage:true,animations:"disabled",caret:"initial"});
       }
+    }
+    if (process.env.JARVIS_CAPTURE==="1") {
+      writeFileSync(`.runtime/screenshots/layout-${width}.json`,JSON.stringify(measurements,null,2));
+      const clearance=Math.min(...measurements.map(({minimum})=>minimum ?? Infinity));
+      const controls=measurements.reduce((total,screen)=>total+screen.controls,0);
+      console.log(`Layout ${width}x${height} PASS: ${measurements.length} screens, ${controls} control instances, 0 overlaps, 0 overflow, minimum gap ${clearance.toFixed(2)}px; rail ${measurements[0].rail.toFixed(2)}%; rendered Chat ink ${measurements[1].chatInk}.`);
     }
   });
 }
@@ -86,10 +100,12 @@ test("chat saves and recalls text, imports tomorrow into Today and survives refr
   await expect(page.getByText("• Cedar Lantern is in the garage.",{exact:true})).toBeVisible();
   const markup = '<img src="/inert-marker" onerror="window.jarvisUnexpected=true">';
   await message.fill(`Remember that ${markup}`);
+  await expect(page.getByRole("button",{name:"Send message to Jarvis"})).toBeEnabled();
   await message.press("Enter");
   await expect(page.getByText(markup,{exact:true})).toBeVisible();
   await expect(page.locator('img[src="/inert-marker"]')).toHaveCount(0);
   await message.fill("Plan My Day For Tomorrow");
+  await expect(page.getByRole("button",{name:"Send message to Jarvis"})).toBeEnabled();
   await message.press("Enter");
   const plan = page.getByRole("button",{name:"Add To Calendar"}).last();
   await plan.click();
@@ -249,6 +265,7 @@ test("HUD auth, loopback headers, validation, SSE updates and preview",async ({p
     }).on("error",reject).end();
   });
   expect(hostResult).toBe(403);
+  if (process.env.JARVIS_CAPTURE==="1") console.log("HUD relay PASS: missing/invalid bearer 401; foreign Origin, foreign Host and localhost alias 403; SSE update: Front door unlocked.");
 });
 
 test("HUD refuses a fifth stream and releases a slot after disconnect",async () => {

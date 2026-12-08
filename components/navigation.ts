@@ -13,5 +13,5 @@ export const views = {
   settings: {label:"Settings",icon:"settings",subtitle:"Your Jarvis workstation"},
 } as const;
 export type View = keyof typeof views;
-export type Navigate = (view:View,options?:{ day?:string; action?:string; item?:number }) => void;
+export type Navigate = (view:View,options?:{ day?:string; action?:string; item?:number; prompt?:string }) => void;
 export const viewKeys = Object.keys(views) as View[];

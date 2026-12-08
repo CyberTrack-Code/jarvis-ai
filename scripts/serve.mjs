@@ -4,7 +4,6 @@ import { mkdirSync,readFileSync,writeFileSync } from "node:fs";
 import { dirname,resolve } from "node:path";
 
 process.env.NEXT_TELEMETRY_DISABLED = "1";
-delete process.env.OPENROUTER_API_KEY;
 const dev = process.argv.includes("--dev");
 const port = Number(process.env.JARVIS_PORT || "4317");
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("JARVIS_PORT must be 1024–65535.");
@@ -37,7 +36,7 @@ const server = createServer({requestTimeout:15000,headersTimeout:10000},(request
     return;
   }
   const nonce = randomBytes(18).toString("base64");
-  const policy = `default-src 'none'; script-src 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'${dev ? " ws://" + host : ""}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`;
+  const policy = `default-src 'none'; script-src 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'${dev ? " ws://" + host : ""}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`;
   for (const header of ["forwarded","x-forwarded-host","x-forwarded-proto","x-forwarded-port","x-forwarded-for"]) {
     delete request.headers[header];
   }
@@ -46,7 +45,7 @@ const server = createServer({requestTimeout:15000,headersTimeout:10000},(request
   response.setHeader("Referrer-Policy","no-referrer");
   response.setHeader("X-Content-Type-Options","nosniff");
   response.setHeader("Cross-Origin-Resource-Policy","same-origin");
-  response.setHeader("Permissions-Policy","camera=(), geolocation=(), microphone=(self)");
+  response.setHeader("Permissions-Policy","camera=(), geolocation=(), microphone=(self), on-device-speech-recognition=(self)");
   void handle(request,response).catch(() => {
     if (!response.headersSent) response.writeHead(500,{"Content-Type":"text/plain"});
     response.end("Jarvis could not complete this request.");

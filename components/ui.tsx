@@ -79,6 +79,7 @@ export function Modal({title,onClose,children}:{title:string;onClose:()=>void;ch
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
+    element?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
     return () => { if (element?.open) element.close(); };
   },[]);
   return <dialog className="glass modal" ref={dialog} aria-labelledby="modal-title" onCancel={event => {event.preventDefault();onClose();}}>

@@ -4,9 +4,10 @@ import { useState } from "react";
 import { dayLabel,isDay,monday,shiftDay,timeLabel } from "../lib/dates";
 import { demoDay,type State } from "../lib/domain";
 import type { Save } from "./home-chat";
+import { FileImport,SystemCard } from "./connectors";
 import { Button,Emblem,Empty,IconButton,Modal,Orb,Progress,Section,clockTime,hours,whole } from "./ui";
 
-export function Today({state,save,day:initialDay,action}:{state:State;save:Save;day?:string;action?:string}) {
+export function Today({state,save,onState,day:initialDay,action}:{state:State;save:Save;onState:(state:State)=>void;day?:string;action?:string}) {
   const [day,setSelectedDay] = useState(initialDay ?? demoDay);
   function setDay(value:string) {
     if (!isDay(value)) return;
@@ -14,6 +15,7 @@ export function Today({state,save,day:initialDay,action}:{state:State;save:Save;
     history.replaceState(null,"",`/today?day=${value}`);
   }
   const [adding,setAdding] = useState(action === "add");
+  const [importing,setImporting]=useState(false);
   const start = monday(day);
   const week = Array.from({length:7},(_,index) => shiftDay(start,index));
   const events = state.events.filter(event => event.day === day);
@@ -53,6 +55,11 @@ export function Today({state,save,day:initialDay,action}:{state:State;save:Save;
           <small>{done} of {events.length} tasks completed</small></div>
       </div>
     </Section>
+    <div className="control-group connector-controls">
+      <Button icon="plus" onClick={()=>setImporting(true)}>Import Calendar</Button>
+      <a className="button" href="/api/connectors?kind=calendar" download>Export Calendar (.ics)</a>
+    </div>
+    {importing && <FileImport kind="calendar" onState={onState} onClose={()=>setImporting(false)}/>}
     {adding && <Modal title="Add Task" onClose={() => setAdding(false)}>
       <form className="form" onSubmit={async event => {
         event.preventDefault();
@@ -107,6 +114,7 @@ export function SmartHome({state,save}:{state:State;save:Save}) {
         <span className={`switch ${devices.lights.value ? "on" : ""}`} aria-hidden="true"/>
       </button>
     </Section>
+    <SystemCard/>
   </div>;
 }
 

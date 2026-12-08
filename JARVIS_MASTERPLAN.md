@@ -1,40 +1,23 @@
-# Jarvis AI
+# Jarvis AI v2.0 masterplan
 
-Jarvis is a single-user Windows workstation for planning, activity, cashflow, relationships and local smart-home state. A separate glanceable screen and token-authenticated loopback feed provide the display contract for a same-PC Meta glasses relay.
+Jarvis is a single-user local Windows workstation. AGENTS.md defines the qualification and scoring gates. The ten references define the visual hierarchy, typography, rounded card geometry, spacing and powder-to-sky gradients. Desktop keeps the command rail. Portrait uses the bottom dock and reduced-height panels. Home, Chat, Today, Smart Home, Fitness, Money, Projects, Goals, Relationships and Notifications map to reference images 7, 1, 4, 3, 6, 5, 9, 10, 8 and 2 respectively.
 
-## Workstation
+## Streaming assistant
 
-The top bar contains global search and the Glasses HUD toggle. Desktop keeps a persistent navigation rail. Portrait follows the reference order with a bottom dock and More navigation. Components share 82% white frosted surfaces, `#38BDF8` and `#0284C7` gradient accents, and dark navy text with a 7:1 floor. Widths of 320 and 1440 pixels, 8 px minimum control gaps and reduced-transparency and reduced-motion fallbacks are release gates.
+`POST /api/chat` sends start, progress, delta, tool, plan, problem and finish frames. Ollama and OpenRouter adapters assemble function-call fragments while forwarding real model text incrementally. The offline path sends words incrementally and provides calendar, finance, activity, memory, CRM, home and HUD operations through the same validated registry. Fourteen named operations from the release request are implemented. The registry also provides module reads and goal, notification and budget writes.
 
-| Screen | Reference | Local behavior |
-| --- | --- | --- |
-| Home | 7 | Weather, synchronized fitness counters, quick actions, goals banner and local data bridges |
-| Chat | 1 | Deterministic conversation, recalled memories, structured plans and atomic Add To Calendar |
-| Smart Home | 3 | Six persistent local device controls, shared thermostat and derived system health |
-| Today | 4 | Fixed demo week on first view, date navigation and a live completion bar |
-| Money | 5 | Integer-cent ledger, balance, category spending, manual deposits and transfers |
-| Fitness | 6 | Animated metric ring, daily counters and workout history |
-| Projects | 9 | Active and completed records, progress sliders, local timelines and files |
-| Goals | 10 | Active and completed goals, progress sliders and milestone checklist |
-| Relationships | 8 | Categorized CRM, status pills, locally logged interactions and event planning |
-| Notifications | 2 | Read/unread, importance, dismiss and clear |
+A chat run has a unique request identifier. A tool receipt and its local write share one transaction. Model proposals remain pending until approved in a separate transaction. Regeneration can read the original tool receipts and never repeats those effects. Stop cancels the transport and preserves text and committed receipts. The front end treats model Markdown and imported text as data. Images and external Markdown links are rendered without requesting external resources.
 
-## Data and boundaries
+## Data and connectors
 
-The application uses Node's built-in SQLite library with strict tables, foreign keys, WAL and parameterized statements. The required tables are `memory_entries`, `schedule_events`, `chat_messages`, `fitness_logs`, `transactions`, `projects`, `goals`, `contacts`, `smart_home_devices` and `notifications`. Auxiliary tables track goal milestones, contact interactions, bridge receipts, weather and budget. Seed counters use the workstation's first-start date. The demonstrator calendar shows June 22–28, 2026. Live chat planning, wellness updates and HUD dates follow the workstation clock.
+SQLite migrates version 1 to version 2 in a transaction. Chat runs, tool receipts, HUD cards, and semantic memory history are additive. Explicit facts and commitments receive tagged keys, confidence and supersession links. Search ranks token and concept matches locally. Briefing views use the local clock, schedule and financial data. The Windows overview uses a narrow query path for its live snapshots.
 
-React renders plain text. Strict schemas reject unknown input, constrain values and bound payload size. The HTTP server admits only IPv4 loopback peers using its literal Host. The state API accepts same-origin browser traffic and checks Origin on writes. HUD additionally requires a random local bearer token and publishes sanitized, length-bounded cards through JSON or server-sent events. A saved memory reaches the HUD only when explicitly shared. OpenRouter is available to the council script alone.
+The loopback server checks peer, literal Host and request Origin. Requests and imports are bounded, and financial values are integer cents. CSV duplicate detection operates on the normalized statement. ICS events are stored as local start blocks. File import, model selection and live weather are user-controlled. The public weather connector sends only the chosen city and forecast coordinates. An optional OpenRouter model sends the current request, up to six earlier messages and the results of tools it requests. The default mode uses no cloud model.
 
-Weather is an editable local snapshot. Oura, Health, Fitness, Cal AI, Quizlet and Cash App accept user-supplied normalized JSON export files. Device controls model local device state. Deposits and transfers are ledger entries. Chat stays local with a deterministic planner and can optionally use a locally installed Ollama model via IPv4 loopback. Voice uses a browser-installed on-device speech model when available. Relationship messages and calls are stored as interaction records. The HUD is a verified Windows preview and relay contract. Native phone-to-glasses pairing and physical hardware qualification require a compatible relay and devices.
+The native Windows window wraps the same local HTML using WebView2. It limits navigation to the configured origin and does not expose host scripting. The browser preview uses the same local security policy. The HUD has its own live presentation and supports on-device recognition and local speech voices where available. Existing relay clients can keep the four-card v1 format. Request v2 for briefing and Windows telemetry.
+
+The built-in Glanceable HUD Mode and authenticated loopback `/api/hud` SSE relay complete the Windows 11 workstation's glasses deliverable. Physical Meta smart-glasses pairing is outside that scope. Smart Home validates the modeled devices persisted in SQLite, with Windows system telemetry as a separate live connector.
 
 ## Qualification
 
-A production build, Windows launcher smoke test, SQLite and validation unit tests, and browser tests cover the reference flows, contrast, keyboard interaction, two viewport sizes, persistence and HUD trust boundaries. Council work follows the six attempts and exact model order in AGENTS.md. Reviewers identify mandatory failures against these declared gates and sign independently.
-
-The qualification workstation ran Node 26.13.1. The fixed contrast checks measure the chosen text and background pairs, including the opaque reduced-transparency and dark HUD surfaces. The screenshots and pairwise layout checks cover reference hierarchy and responsive behavior. Accessible ink and the controls needed for live workflows produce visible differences from the source images.
-
-SQLite uses a 4,000 ms busy timeout and WAL. The final connection close releases the live database. Retain the database and any WAL/SHM companion files together when diagnosing an interrupted or corrupt file. Newly initialized files become usable only after the complete schema and seed transaction commits. The test suite interrupts schema creation and verifies a clean reopen, and verifies that the application leaves an invalid database intact.
-
-Chat calendar import treats an existing exact date, start time and title as the same block. Identical blocks can be added individually through Today when they represent distinct tasks. Projects, goals and contacts are retained as history parents. SQLite restricts parent deletion while related timeline, attachment, milestone or interaction records exist.
-
-The HUD preview occupies its own screen and provides a named Exit HUD control. Dialogs use native modal focus behavior. The relay endpoint admits four simultaneous streams and returns HTTP 429 to a fifth. Disconnection releases its slot. The generated bearer lives in `.runtime/hud-token` by default.
+The test suite checks persistence and v1 migration, chat token timing and stop, repeat-safe regeneration, model transport assembly, tool actions and approval, imports, desktop startup, keyboard interaction, and layout at both target sizes. The 10 reference views and the supplementary HUD and Settings use the same keyboard, layout and contrast requirements. WCAG AAA navy-ink readability supersedes the white-on-blue foreground of the Chat mockup. Navy `#08253a` measures 7.34–8.15:1 across the rendered sky-blue gradient stops. The sampled white-on-blue mockup points measure 2.04–2.89:1. Preserve the bubble silhouette and glossy sky-blue background while applying this intentional contrast correction. Review the fresh test and native-launch receipts against the acceptance gates before publication.

@@ -13,9 +13,10 @@ export const planTemplate = [
 ] as const;
 
 export type PlanBlock = { time: string; title: string; icon: string };
-export type Memory = { id: number; text: string; hud: number };
+export type Memory = { id: number; text: string; hud: number; confidence?:number; tags?:string[] };
 export type Event = { id: number; day: string; time: string; title: string; icon: string; done: number };
-export type Message = { id: number; role: "user" | "assistant"; text: string; plan: PlanBlock[] | null; day: string | null; added: number };
+export type ToolReceipt = { id:number; name:string; receipt:string; status:"done"|"proposed"|"declined"|"failed"; expires?:number|null };
+export type Message = { id: number; role: "user" | "assistant"; text: string; plan: PlanBlock[] | null; day: string | null; added: number; tools?:ToolReceipt[]; status?:string };
 export type Workout = { id: number; day: string; title: string; kind: string; time: string; minutes: number; steps: number; calories: number; miles: number };
 export type Transaction = { id: number; day: string; title: string; category: string; cents: number; kind: string };
 export type ProgressItem = { id: number; title: string; progress: number; icon: string; note: string; updated: string };
@@ -51,4 +52,7 @@ export type State = {
   bridges: Bridge[];
   hud: HudPayload;
   planner: string;
+  agentProvider: string;
+  weatherCity: string;
+  briefing: import("./briefing.ts").Briefing;
 };

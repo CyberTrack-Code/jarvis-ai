@@ -204,11 +204,13 @@ test("council rejects out-of-order aliases, unsupported rounds and oversized ser
   const invoke = (round,alias) => spawnSync(process.execPath,["scripts/council.mjs",round,alias,packet,"--check"],{encoding:"utf8"});
   try {
     writeFileSync(packet,"Candidate architecture review.");
-    assert.equal(invoke("1","sonnet").status,0);
-    assert.notEqual(invoke("7","sonnet").status,0);
-    assert.notEqual(invoke("1","neon").status,0);
+    assert.equal(invoke("25","sonnet").status,0);
+    assert.equal(invoke("30","deepseek").status,0);
+    assert.notEqual(invoke("24","deepseek").status,0);
+    assert.notEqual(invoke("31","sonnet").status,0);
+    assert.notEqual(invoke("25","neon").status,0);
     writeFileSync(packet,"é".repeat(6500));
-    assert.match(invoke("1","sonnet").stderr,/under 10,999/);
+    assert.match(invoke("25","sonnet").stderr,/under 10,999/);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
@@ -224,14 +226,23 @@ function contrast(fore,back) {
 test("WCAG AAA pairings cover the darkest text surfaces and HUD",() => {
   const css = readFileSync(new URL("../app/globals.css",import.meta.url),"utf8");
   const token = name => new RegExp(`--${name}:(#[a-f0-9]{6})`,"i").exec(css)[1];
-  for (const [fore,back] of [
+  const chat = ["sky","chat-sky-mid","chat-sky-soft"].map(back => [token("chat-ink"),token(back)]);
+  const ratios = [
+    ...chat,
     [token("ink"),"#86d5f9"],[token("blue-ink"),"#cce7f8"],[token("muted"),"#d5edf9"],
     [token("ink"),"#f7fcff"],[token("muted"),"#f7fcff"],[token("blue-ink"),"#f7fcff"],
     ["#145b4d","#f7fcff"],["#842e47","#eaf5fc"],["#edf8fe","#132f44"],["#a4e0ff","#163950"],
-  ]) {
+  ].map(([fore,back]) => {
     const ratio = contrast(fore,back);
     assert.ok(ratio>=7,`${fore} on ${back} = ${ratio.toFixed(2)}:1`);
-  }
+    return ratio;
+  });
   assert.match(css,/prefers-reduced-transparency:reduce/);
   assert.match(css,/prefers-reduced-motion:reduce/);
+  if (process.env.JARVIS_CAPTURE==="1") {
+    console.log(`WCAG AAA PASS: ${ratios.length}/${ratios.length} text pairs at or above 7:1; minimum ${Math.min(...ratios).toFixed(2)}:1.`);
+    console.log(`Chat gradient: ${chat.map(([fore,back],index)=>`${fore} on ${back} = ${ratios[index].toFixed(2)}:1`).join("; ")}.`);
+    const reference = ["#4fc0fc","#3a9bfc"];
+    console.log(`Reference Chat pixel samples: ${reference.map(back=>`#ffffff on ${back} = ${contrast("#ffffff",back).toFixed(2)}:1`).join("; ")}.`);
+  }
 });

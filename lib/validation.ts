@@ -62,6 +62,12 @@ export const mutation = z.discriminatedUnion("type", [
   action("notification",{ id,decision:z.enum(["read","dismiss","importance"]) }),
   action("clearNotifications",{}),
   action("weather",{ degrees:int(-100,150),condition:z.enum(weatherConditions) }),
+  action("weatherCity",{city:z.union([text(100),z.literal("")])}),
+  action("agentProvider",{provider:z.enum(["auto","offline","ollama","openrouter"])}),
+  action("saveMemory",{text:text(360)}),
+  action("pushHud",{detail:text(110),urgent:z.boolean()}),
+  action("bankImport",{fingerprint:z.string().regex(/^bank:[a-f0-9]{64}$/),rows:z.array(ledger).min(1).max(2000)}),
+  action("calendarImport",{rows:z.array(z.strictObject({day,time,title:text(100)})).min(1).max(500)}),
   action("import",{ provider:z.enum(bridges),data:z.unknown() }),
 ]);
 

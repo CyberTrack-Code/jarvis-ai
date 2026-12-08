@@ -1,5 +1,6 @@
 import { hudAuthorized,json,trustedRequest } from "../../../lib/http.ts";
 import { store } from "../../../lib/store.ts";
+import { telemetry } from "../../../lib/connectors/system.ts";
 
 export const dynamic = "force-dynamic";
 let active = 0;
@@ -7,10 +8,18 @@ let active = 0;
 export async function GET(request: Request) {
   if (!trustedRequest(request)) return json({error:"Loopback request required."},403);
   if (!hudAuthorized(request)) return json({error:"HUD bearer token required."},401);
-  if (new URL(request.url).searchParams.get("stream") !== "1") return json(store().hud());
+  const query=new URL(request.url).searchParams;
+  const version=query.get("version");
+  if (query.getAll("version").length>1 || (version!==null && version!=="1" && version!=="2")) return json({error:"Unsupported HUD version."},400);
+  const snapshot=()=>{
+    if (version!=="2") return store().hud();
+    const overview=store().overview();
+    return {version:2,cards:overview.hud.cards,brief:overview.brief,system:telemetry()};
+  };
+  if (query.get("stream") !== "1") return json(snapshot());
   if (active >= 4) return json({error:"The HUD stream limit is reached."},429);
 
-  const first = JSON.stringify(store().hud());
+  const first = JSON.stringify(snapshot());
   const encoder = new TextEncoder();
   let stop = () => {};
   const body = new ReadableStream<Uint8Array>({
@@ -22,7 +31,7 @@ export async function GET(request: Request) {
       const interval = setInterval(() => {
         try {
           if (controller.desiredSize! <= 0) return stop();
-          const current = JSON.stringify(store().hud());
+          const current = JSON.stringify(snapshot());
           elapsed++;
           if (current !== last) {
             last = current;

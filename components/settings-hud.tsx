@@ -1,23 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { bridges,weatherConditions,type HudPayload,type State } from "../lib/domain";
+import { bridges,weatherConditions,type State } from "../lib/domain";
 import type { Save } from "./home-chat";
-import { Button,Emblem,Icon,Modal,Orb,Section } from "./ui";
-
-const hudIcons = {event:"calendar",memory:"sparkle",home:"shield",notice:"bell"};
-
-export function Hud({payload,onExit}:{payload:HudPayload;onExit:()=>void}) {
-  return <div className="hud-shell">
-    <header><div><Orb/><span>Jarvis<span className="hud-mark"> HUD</span></span></div><Button icon="back" onClick={onExit}>Exit HUD</Button></header>
-    <main id="main-content" className="hud-view">
-      <h1>Glasses HUD</h1>
-      <div className="hud-cards">{payload.cards.map(card => <article key={card.kind} className={card.urgent?"urgent":""}>
-        <Icon name={hudIcons[card.kind]}/><div><h2>{card.label}</h2><p>{card.detail}</p></div>
-      </article>)}</div>
-    </main>
-  </div>;
-}
+import { Button,Emblem,Modal,Section } from "./ui";
+import { connect } from "./connectors";
 
 const importExamples: Record<string,unknown> = {
   Quizlet:{memories:["Review the vocabulary cards in the evening."]},
@@ -26,9 +13,12 @@ const importExamples: Record<string,unknown> = {
 };
 type Provider = typeof bridges[number];
 
-export function Settings({state,save,initialAction}:{state:State;save:Save;initialAction?:string}) {
+export function Settings({state,save,onState,initialAction}:{state:State;save:Save;onState:(state:State)=>void;initialAction?:string}) {
   const [provider,setProvider] = useState<Provider|undefined>(bridges.find(name => name===initialAction));
   const [failure,setFailure] = useState("");
+  const [weatherStatus,setWeatherStatus]=useState("");
+  const [working,setWorking]=useState(false);
+  const [confirmCloud,setConfirmCloud]=useState(false);
   return <div className="view">
     <Section title="Local Weather" className="glass padded-section">
       <p className="hint">Home and Chat use the saved weather snapshot. Last updated {state.weather.observed}.</p>
@@ -40,6 +30,21 @@ export function Settings({state,save,initialAction}:{state:State;save:Save;initi
         <label>Conditions<select name="condition" defaultValue={state.weather.condition}>{weatherConditions.map(condition => <option key={condition}>{condition}</option>)}</select></label>
         <Button icon="check" className="tint" type="submit">Save Weather</Button>
       </form>
+      <form className="form" onSubmit={async event=>{
+        event.preventDefault();
+        const city=String(new FormData(event.currentTarget).get("city")).trim();
+        setWorking(true);setWeatherStatus("");
+        try {
+          const result=await connect("weather",city);onState(result.state);
+          setWeatherStatus(city ? `Live weather enabled for ${city}. Observed ${result.state.weather.observed}.` : "Live weather disabled. The saved snapshot remains available.");
+        } catch (error) {setWeatherStatus(error instanceof Error ? error.message : "Weather settings could not be saved.");}
+        finally {setWorking(false);}
+      }}>
+        <label>Open-Meteo city or region<input name="city" maxLength={100} placeholder="City or region" defaultValue={state.weatherCity}/></label>
+        <p className="hint">Save a city to enable live weather. Clear it to use the local snapshot. Only the location is sent to Open-Meteo.</p>
+        <Button icon="sun" className="tint" type="submit" disabled={working}>{working?"Checking Weather…":"Save Live Weather Settings"}</Button>
+        {weatherStatus && <p className="hint" role="status">{weatherStatus}</p>}
+      </form>
     </Section>
     <Section title="Connected Apps" className="glass padded-section">
       <p className="hint">Import a normalized JSON export from disk. Open each bridge to see its format.</p>
@@ -49,10 +54,31 @@ export function Settings({state,save,initialAction}:{state:State;save:Save;initi
       </div>)}</div>
     </Section>
     <Section title="Planner & HUD Relay" className="glass padded-section">
-      <div className="definition-list"><div><strong>Active planner</strong><span>{state.planner}</span></div>
+      <form className="form" onSubmit={event=>{
+        event.preventDefault();
+        const provider=String(new FormData(event.currentTarget).get("provider")) as "auto"|"offline"|"ollama"|"openrouter";
+        if (provider==="openrouter" && state.agentProvider!=="openrouter") setConfirmCloud(true);
+        else void save({type:"agentProvider",provider});
+      }}>
+        <label>Chat provider<select name="provider" key={state.agentProvider} defaultValue={state.agentProvider}>
+          <option value="auto">Automatic · local Ollama when configured</option><option value="offline">Deterministic offline</option>
+          <option value="ollama">Local Ollama</option><option value="openrouter">OpenRouter · send conversation and tool results</option>
+        </select></label>
+        <Button icon="check" type="submit">Save Chat Provider</Button>
+      </form>
+      <div className="definition-list"><div><strong>Local model</strong><span>{state.planner}</span></div>
+        <div><strong>Active chat setting</strong><span>{state.agentProvider}</span></div>
         <div><strong>Local HUD feed</strong><code>/api/hud?stream=1</code></div>
         <div><strong>Relay credential</strong><code>.runtime/hud-token</code></div></div>
     </Section>
+    {confirmCloud && <Modal title="Enable OpenRouter?" onClose={()=>setConfirmCloud(false)}>
+      <div className="form"><p>Your current request, up to six recent messages, and relevant tool results can be sent to the configured OpenRouter model. Proposed writes still require approval in Jarvis.</p>
+        <div className="control-group">
+          <Button className="tint" onClick={async()=>{if(await save({type:"agentProvider",provider:"openrouter"})) setConfirmCloud(false);}}>Enable OpenRouter</Button>
+          <Button onClick={()=>setConfirmCloud(false)}>Keep Current Provider</Button>
+        </div>
+      </div>
+    </Modal>}
     {provider && <Modal title={`Import ${provider}`} onClose={() => setProvider(undefined)}>
       <form className="form" onSubmit={async event => {
         event.preventDefault();const file = new FormData(event.currentTarget).get("export");

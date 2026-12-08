@@ -4,6 +4,7 @@ import { useId,useState } from "react";
 import { dayLabel } from "../lib/dates";
 import { categories,type State } from "../lib/domain";
 import type { Save } from "./home-chat";
+import { FileImport } from "./connectors";
 import { Button,currency,Emblem,Empty,Filters,Icon,Modal,Progress,Section,Tile } from "./ui";
 
 const accents = ["#0284c7","#239edb","#58c1f0","#addff6"];
@@ -24,9 +25,10 @@ function Sparkline({values}:{values:number[]}) {
   </svg>;
 }
 
-export function Money({state,save}:{state:State;save:Save}) {
+export function Money({state,save,onState}:{state:State;save:Save;onState:(state:State)=>void}) {
   const [filter,setFilter] = useState<Category>("All");
   const [action,setAction] = useState<MoneyAction>();
+  const [importing,setImporting]=useState(false);
   const spendingTotal = state.spending.reduce((total,row) => total+row.cents,0);
   const selected = state.spending.find(row => row.category === filter);
   const rows = state.transactions.filter(row => filter === "All" || row.category === filter);
@@ -62,7 +64,7 @@ export function Money({state,save}:{state:State;save:Save}) {
           </button>)}</div>
       </div>
     </Section>
-    <Section title="Recent Transactions" className="glass padded-section">
+    <Section title="Recent Transactions" className="glass padded-section" action={<Button icon="plus" className="compact" onClick={()=>setImporting(true)}>Import CSV</Button>}>
       <Filters options={filters} value={filter} onSelect={setFilter} label="Filter transactions"/>
       <div className="inner-list">{rows.length ? rows.map(row => <div className="list-row" key={row.id}>
         <Emblem icon={row.cents>0 ? "dollar" : row.category==="Needs" ? "cart" : "bag"}/>
@@ -70,6 +72,7 @@ export function Money({state,save}:{state:State;save:Save}) {
         <strong className={row.cents>0 ? "positive" : ""}>{row.cents>0 ? "+" : "−"}{currency(Math.abs(row.cents))}</strong>
       </div>) : <Empty>No transactions in this category.</Empty>}</div>
     </Section>
+    {importing && <FileImport kind="bank" onState={onState} onClose={()=>setImporting(false)}/>}
     {action && <Modal title={action} onClose={() => setAction(undefined)}>
       <form className="form" onSubmit={async event => {
         event.preventDefault();const fields = new FormData(event.currentTarget);
